@@ -128,3 +128,12 @@ msgstr "您想做什么？"
 
 msgid "You cannot proceed without MurText, a free application. Would you like to download it?"
 msgstr "没有免费的 MurText 应用，您无法继续。是否要下载？"
+
+msgid "Save folder opened."
+msgstr "已打开保存文件夹。"
+
+msgid "The save folder could not be found."
+msgstr "找不到保存文件夹。"
+
+msgid "The save folder could not be opened."
+msgstr "无法打开保存文件夹。"

@@ -1,6 +1,6 @@
 ﻿# -*- coding: utf-8 -*-
-# Plug-in version: 3.0.3
-# MurText compatible version: 3.0.3
+# Plug-in version: 3.0.5
+# MurText compatible version: 3.0.5
 
 # Standart modüller / Standard Modules
 import os
@@ -30,6 +30,7 @@ import speech
 import api
 import ui
 from scriptHandler import script
+import scriptHandler
 from config import conf
 from keyboardHandler import KeyboardInputGesture as KIG
 
@@ -573,6 +574,24 @@ def file_control(file_path):
 
     return {"ok": True, "file_path": file_path, "ext": ext, "reason": None}
 
+def MurText_kayit_dizinini_ac():
+    """Ayarlar > MurText'te seçilen kayıt klasörünü Dosya Gezgini'nde açar."""
+    try:
+        p = os.path.normpath(get_output_dir())
+        if not os.path.isdir(p):
+            #! "Kayıt klasörü bulunamadı."
+            ui.message(tr("The save folder could not be found."))
+            logger.info(f"[Kayıt dizini] Dizin yok: {p}")
+            return
+        subprocess.Popen(["explorer", p])
+        #! "Kayıt klasörü açıldı."
+        ui.message(tr("Save folder opened."))
+        logger.info(f"[Kayıt dizini] Açıldı: {p}")
+    except Exception as e:
+        #! "Kayıt klasörü açılamadı."
+        ui.message(tr("The save folder could not be opened."))
+        logger.error(f"[Kayıt dizini] Açılamadı: {e}")
+
 def MurText_dosyayi_kaydet(file_path, tasi=False):
     """Dosyayı ayarlardaki kayıt klasörüne kopyalar (tasi=True ise taşır) ve kullanıcıyı bilgilendirir."""
     try:
@@ -668,7 +687,8 @@ def _MurText_indirmeyi_bekle(uygulama, t0):
                     yol = os.path.join(d, ad)
                     if not os.path.isfile(yol):
                         continue
-                    olusma = os.path.getctime(yol)
+                    # NTFS tünelleme: aynı ad 15 sn içinde yeniden oluşturulursa ctime eski dosyadan devralınır; mtime ise her zaman günceldir.
+                    olusma = max(os.path.getctime(yol), os.path.getmtime(yol))
                     if olusma < t0 - INDIRME_PENCERE_ONCE_SN:
                         continue
                     if ad.lower().endswith(YARIM_UZANTILAR):
@@ -916,8 +936,16 @@ class GlobalPlugin(_BaseGlobalPlugin):
         super().__init__()
         logger.info("Yüklendi")
 
+        self._murtext_q_tmr = None
+        self._murtext_q_beklemede = False
+
     def terminate(self):
         _MurText_sessiz_bitir()
+        try:
+            if self._murtext_q_tmr is not None:
+                self._murtext_q_tmr.Stop()
+        except Exception:
+            pass
         super().terminate()
 
     # Girdi hareketleri kategori ata
@@ -934,6 +962,50 @@ class GlobalPlugin(_BaseGlobalPlugin):
     def script_MurText_master(self, gesture):
         logger.info("\n#! Tetiklendi !#")
 
+        try:
+            tekrar = int(scriptHandler.getLastScriptRepeatCount())
+        except Exception as e:
+            tekrar = 0
+            logger.error(f"[Repeat] Tekrar sayısı okunamadı: {e}")
+
+        # Çift basış (NVDA+Alt+Q, Q): bekleyen tek basışı iptal et ve kayıt klasörünü aç
+        if tekrar >= 1:
+            try:
+                if getattr(self, "_murtext_q_tmr", None) is not None:
+                    try:
+                        self._murtext_q_tmr.Stop()
+                    except Exception:
+                        pass
+                self._murtext_q_tmr = None
+                self._murtext_q_beklemede = False
+            except Exception:
+                pass
+            logger.info("[Q] Çift basış: kayıt klasörü açılıyor")
+            MurText_kayit_dizinini_ac()
+            return
+
+        # Tek basış: çift basış olup olmadığını anlamak için kısa süre beklet
+        try:
+            if getattr(self, "_murtext_q_beklemede", False):
+                logger.info("[Q] Tek basış zaten beklemede, atlandı")
+                return
+            self._murtext_q_beklemede = True
+
+            def _calistir():
+                self._murtext_q_beklemede = False
+                self._murtext_q_tmr = None
+                self._MurText_tek_basisi_isle()
+
+            self._murtext_q_tmr = wx.CallLater(400, _calistir)
+            logger.info("[Q] Tek basış beklemeye alındı (çift basış kontrolü)")
+        except Exception as e:
+            self._murtext_q_beklemede = False
+            self._murtext_q_tmr = None
+            logger.error(f"[Q] Bekletme kurulamadı: {e}")
+            self._MurText_tek_basisi_isle()
+
+    def _MurText_tek_basisi_isle(self):
+        """Tek basışta bağlama göre (WhatsApp / Masaüstü / Gezgin) ana akışı başlatır."""
         try:
             ctx = MurText_which_app()
             logger.info(f"[Master] Bağlam: {ctx}")
@@ -1176,13 +1248,16 @@ class GlobalPlugin(_BaseGlobalPlugin):
         try:
             focus = api.getFocusObject()
             pid = getattr(focus, "processID", None)
+            uygulama = str(getattr(getattr(focus, "appModule", None), "appName", "") or "").lower()
+            # Tarayıcıda (WhatsApp Web) 'Kopyala' görseli/metni panoya kopyalar, dosya vermez; bu yüzden yok sayılır ve 'İndir' kullanılır.
+            tarayici_mi = uygulama in TARAYICILAR
 
             if not afterMenu:
                 self._MurText_open_context_menu()
                 return
 
             max_deneme = 4
-            kopyala_kume = self._MurText_etiketler(KEY_COPY_KEY)
+            kopyala_kume = set() if tarayici_mi else self._MurText_etiketler(KEY_COPY_KEY)
             indir_kume = self._MurText_etiketler(KEY_DOWNLOAD_KEY)
             logger.info(f"[Kopyala] Deneme {deneme_no}/{max_deneme} | odak: name={getattr(focus, 'name', None)!r} role={getattr(focus, 'role', None)!r} | kopyala={sorted(kopyala_kume)} indir={sorted(indir_kume)}")
 
@@ -1244,10 +1319,9 @@ class GlobalPlugin(_BaseGlobalPlugin):
 
             if indir_hedef is not None:
                 logger.info("[Kopyala] 'Kopyala' yok, 'İndir' bulundu, çalıştırılıyor.")
-                uygulama = str(getattr(getattr(focus, "appModule", None), "appName", "") or "").lower()
                 t0 = time.time()
                 if self._MurText_hedefi_calistir(indir_hedef):
-                    if uygulama in TARAYICILAR:
+                    if tarayici_mi:
                         #! "MurText, indirme işleminin bitmesini bekliyor."
                         _MurText_mesaj(tr("MurText is waiting for the download to finish."), 600)
                         _MurText_indirmeyi_bekle(uygulama, t0)

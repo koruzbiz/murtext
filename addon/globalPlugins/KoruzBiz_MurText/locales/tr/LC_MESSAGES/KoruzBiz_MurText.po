@@ -128,3 +128,12 @@ msgstr "Ne yapmak istiyorsunuz?"
 
 msgid "You cannot proceed without MurText, a free application. Would you like to download it?"
 msgstr "Ücretsiz bir uygulama olan MurText olmadan devam edemezsiniz. İndirmek ister misiniz?"
+
+msgid "Save folder opened."
+msgstr "Kayıt klasörü açıldı."
+
+msgid "The save folder could not be found."
+msgstr "Kayıt klasörü bulunamadı."
+
+msgid "The save folder could not be opened."
+msgstr "Kayıt klasörü açılamadı."

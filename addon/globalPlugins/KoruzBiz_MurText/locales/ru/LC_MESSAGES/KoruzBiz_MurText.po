@@ -128,3 +128,12 @@ msgstr "Что вы хотите сделать?"
 
 msgid "You cannot proceed without MurText, a free application. Would you like to download it?"
 msgstr "Вы не можете продолжить без MurText — бесплатного приложения. Хотите его скачать?"
+
+msgid "Save folder opened."
+msgstr "Папка для сохранения открыта."
+
+msgid "The save folder could not be found."
+msgstr "Папка для сохранения не найдена."
+
+msgid "The save folder could not be opened."
+msgstr "Не удалось открыть папку для сохранения."

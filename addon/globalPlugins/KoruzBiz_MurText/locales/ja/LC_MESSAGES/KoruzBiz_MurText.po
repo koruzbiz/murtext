@@ -128,3 +128,12 @@ msgstr "何をしますか?"
 
 msgid "You cannot proceed without MurText, a free application. Would you like to download it?"
 msgstr "無料アプリMurTextがないと続行できません。ダウンロードしますか？"
+
+msgid "Save folder opened."
+msgstr "保存フォルダーを開きました。"
+
+msgid "The save folder could not be found."
+msgstr "保存フォルダーが見つかりませんでした。"
+
+msgid "The save folder could not be opened."
+msgstr "保存フォルダーを開けませんでした。"

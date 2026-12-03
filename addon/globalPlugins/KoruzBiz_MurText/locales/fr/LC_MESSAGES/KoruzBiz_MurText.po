@@ -128,3 +128,12 @@ msgstr "Que souhaitez-vous faire ?"
 
 msgid "You cannot proceed without MurText, a free application. Would you like to download it?"
 msgstr "Vous ne pouvez pas continuer sans MurText, une application gratuite. Souhaitez-vous la télécharger ?"
+
+msgid "Save folder opened."
+msgstr "Dossier d'enregistrement ouvert."
+
+msgid "The save folder could not be found."
+msgstr "Le dossier d'enregistrement est introuvable."
+
+msgid "The save folder could not be opened."
+msgstr "Impossible d'ouvrir le dossier d'enregistrement."
